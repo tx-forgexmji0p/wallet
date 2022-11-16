@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Brume Wallet",
+  "description": "The private wallet",
+  "version": "0.1",
+  "action": {
+    "default_title": "Brume Wallet",
+    "default_popup": "index.html"
+  },
+  "icons": {
+    "512": "logo.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval';"
+  },
+  "host_permissions": ["https://meek.bamsoftware.com/*"]
+}

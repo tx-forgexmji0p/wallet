@@ -10,8 +10,8 @@
   "icons": {
     "512": "logo.png"
   },
-  "host_permissions": ["https://meek.bamsoftware.com/*"],
   "content_security_policy": {
-    "extension_pages": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src https://meek.bamsoftware.com/;"
-  }
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none';"
+  },
+  "host_permissions": ["https://meek.bamsoftware.com/*"]
 }
