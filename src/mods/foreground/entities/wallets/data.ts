@@ -1,9 +1,11 @@
 import { RpcRequestPreinit } from "@/libs/rpc"
 import { AbortSignals } from "@/libs/signals/signals"
 import { EthereumSession } from "@/libs/tor/sessions/session"
+import { Optional } from "@hazae41/option"
 import { AbortError, CloseError, ErrorError } from "@hazae41/plume"
 import { Result } from "@hazae41/result"
-import { Fetched, FetcherMore, NormalizerMore, StorageQueryParams, createQuerySchema, useError, useFetch, useQuery } from "@hazae41/xswr"
+import { Fetched, FetcherMore, createQuerySchema, useError, useFetch, useOnce, useQuery } from "@hazae41/xswr"
+import { Background } from "../../background/background"
 
 export type Wallet =
   | WalletRef
@@ -54,24 +56,23 @@ export interface BitcoinPrivateKeyWallet {
   uncompressedAddress: string
 }
 
-export function getWalletSchema(uuid: string | undefined, storage: StorageQueryParams<any> | undefined) {
-  if (!uuid || !storage) return
+export function getWallet(uuid: Optional<string>, background: Background) {
+  if (uuid === undefined)
+    return undefined
 
-  return createQuerySchema<WalletData>(`wallet/${uuid}`, undefined, { storage })
+  const fetcher = async <T>(init: RpcRequestPreinit, more: FetcherMore) =>
+    Fetched.rewrap(await background.request<T>(init))
+
+  return createQuerySchema<WalletData, RpcRequestPreinit>({
+    method: "brume_getWallet",
+    params: [uuid]
+  }, fetcher)
 }
 
-export async function getWalletRef(wallet: Wallet, storage: StorageQueryParams<any> | undefined, more: NormalizerMore) {
-  if ("ref" in wallet) return wallet
-
-  const schema = getWalletSchema(wallet.uuid, storage)
-  await schema?.normalize(wallet, more)
-
-  return { ref: true, uuid: wallet.uuid } as WalletRef
-}
-
-export function useWallet(uuid: string | undefined) {
-
-  return useQuery(getWalletSchema, [uuid, undefined])
+export function useWallet(uuid: Optional<string>, background: Background) {
+  const query = useQuery(getWallet, [uuid, background])
+  useOnce(query)
+  return query
 }
 
 export async function fetchWithSession(session: EthereumSession, init: RpcRequestPreinit, more: FetcherMore) {
