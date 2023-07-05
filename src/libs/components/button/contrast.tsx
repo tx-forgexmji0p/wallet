@@ -5,7 +5,7 @@ import { Button } from "../button";
 export function Contrast(props: ButtonProps) {
   const { children, className, ...button } = props
 
-  return <Button.Naked className={`text-contrast hovered-or-active-or-selected:text-default border border-contrast hovered-or-active-or-selected:border-opposite ${className}`}
+  return <Button.Naked className={`text-default border border-transparent hovered-or-clicked-or-selected:border-opposite bg-low-contrast transition ${className}`}
     {...button}>
     {children}
   </Button.Naked>
