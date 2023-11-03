@@ -1,9 +1,27 @@
 import { Head, Html, Main, NextScript } from 'next/document'
+import Script from "next/script"
+
+const themer = `(() => {
+  const matcher = matchMedia("(prefers-color-scheme: dark)");
+  function apply() {
+    if (matcher.matches)
+      document.documentElement.classList.add("dark");
+    else
+      document.documentElement.classList.remove("dark");
+  }
+  matcher.addEventListener("change", (e) => {
+    apply();
+  }, { passive: !0 }), apply();
+})()`
 
 export default function Document() {
   return (
     <Html lang="en">
       <Head>
+        <Script
+          id="themer"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: themer }} />
         <meta key="application-name" name="application-name" content="Brume Wallet" />
         <meta key="description" name="description" content="The private wallet" />
         <meta key="color-scheme" name="color-scheme" content="dark light" />
