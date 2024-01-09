@@ -13,6 +13,7 @@ import { Loading } from "@/libs/ui/loading/loading";
 import { useTransactionReceipt } from "@/mods/foreground/entities/transactions/data";
 import { usePathState, useSearchState } from "@/mods/foreground/router/path/context";
 import { Base16 } from "@hazae41/base16";
+import { Bytes } from "@hazae41/bytes";
 import { Abi, Address, Fixed, ZeroHexString } from "@hazae41/cubane";
 import { Cursor } from "@hazae41/cursor";
 import { RpcRequestPreinit } from "@hazae41/jsonrpc";
@@ -299,9 +300,8 @@ export function WalletPeanutSendScreenNativeValue(props: {}) {
       const publicKey20 = ZeroHexString.from(publicKeyHex.slice(-40))
 
       const abi = PeanutAbi.makeDeposit.from(token, 0, value, 0, publicKey20)
-      const hex = Abi.encodeOrThrow(abi)
 
-      return hex
+      return Abi.encodeOrThrow(abi)
     })
   }, [maybeFinalValue, triedFinalPassword])
 
@@ -914,6 +914,33 @@ export function WalletPeanutSendScreenNativeValue(props: {}) {
   const receiptQuery = useTransactionReceipt(txHash, context)
   const maybeReceipt = receiptQuery.current?.ok().get()
 
+  const maybeTriedLink = useMemo(() => {
+    if (maybeReceipt == null)
+      return
+    if (triedFinalPassword.isErr())
+      return
+
+    return Result.runAndDoubleWrapSync(() => {
+      const signatureUtf8 = "DepositEvent(uint256,uint8,uint256,address)"
+      const signatureBytes = Bytes.fromUtf8(signatureUtf8)
+
+      using hashSlice = Keccak256.get().hashOrThrow(signatureBytes)
+      const hashHex = `0x${Base16.get().encodeOrThrow(hashSlice)}`
+
+      const log = maybeReceipt.logs.find(log => log.topics[0] === hashHex)
+
+      if (log == null)
+        throw new Error(`Could not find log`)
+
+      const index = BigInt(log.topics[1])
+      const password = Bytes.toUtf8(triedFinalPassword.get())
+
+      return `https://peanut.to/claim?c=${chainData.chainId}&i=${index}&v=v4&p=${password}`
+    })
+  }, [chainData, maybeReceipt, triedFinalPassword])
+
+  const onLinkCopy = useCopy(maybeTriedLink?.ok().inner)
+
   return <>
     {tokenData.pairs?.map((address, i) =>
       <PriceResolver key={i}
@@ -1170,6 +1197,41 @@ export function WalletPeanutSendScreenNativeValue(props: {}) {
       </div>
     </>}
     <div className="h-4 grow" />
+    {maybeTriedLink != null && maybeTriedLink.isOk() && <>
+      <div className="po-md flex items-center bg-contrast rounded-xl">
+        <div className="flex flex-col truncate">
+          <div className="flex items-center">
+            <div className="font-medium">
+              Link created
+            </div>
+          </div>
+          <div className="text-contrast truncate">
+            {maybeTriedLink.get()}
+          </div>
+          <div className="h-2" />
+          <div className="flex items-center gap-1">
+            <button className="group px-2 bg-contrast rounded-full outline-none disabled:opacity-50 transition-opacity"
+              onClick={onLinkCopy.run}>
+              <div className="h-full w-full flex items-center justify-center gap-2 group-active:scale-90 transition-transform">
+                Copy
+                {onLinkCopy.current
+                  ? <Outline.CheckIcon className="size-4" />
+                  : <Outline.ClipboardIcon className="size-4" />}
+              </div>
+            </button>
+            <a className="group px-2 bg-contrast rounded-full"
+              target="_blank" rel="noreferrer"
+              href={maybeTriedLink.get()}>
+              <div className="h-full w-full flex items-center justify-center gap-2 group-active:scale-90 transition-transform">
+                Open
+                <Outline.ArrowTopRightOnSquareIcon className="size-4" />
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div className="h-2" />
+    </>}
     {txSign != null && <>
       <div className="po-md flex items-center bg-contrast rounded-xl">
         <div className="flex flex-col truncate">
