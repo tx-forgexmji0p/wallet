@@ -33,14 +33,14 @@ export function WalletSendScreenContractValue(props: {}) {
   const [maybeTarget, setTarget] = useSearchState("target", $state)
   const [maybeValue, setValue] = useSearchState("value", $state)
 
-  const trialUuidFallback = useConstant(() => crypto.randomUUID())
-  const trialUuid = Option.wrap(maybeTrial0).unwrapOr(trialUuidFallback)
+  const trial0UuidFallback = useConstant(() => crypto.randomUUID())
+  const trial0Uuid = Option.wrap(maybeTrial0).unwrapOr(trial0UuidFallback)
 
   useEffect(() => {
-    if (maybeTrial0 === trialUuid)
+    if (maybeTrial0 === trial0Uuid)
       return
-    setTrial0(trialUuid)
-  }, [maybeTrial0, setTrial0, trialUuid])
+    setTrial0(trial0Uuid)
+  }, [maybeTrial0, setTrial0, trial0Uuid])
 
   const chain = Option.unwrap(maybeChain)
   const chainData = chainByChainId[Number(chain)]
@@ -54,14 +54,14 @@ export function WalletSendScreenContractValue(props: {}) {
 
   const context = useEthereumContext2(wallet.uuid, chainData).unwrap()
 
-  const [tokenPrices, setTokenPrices] = useState<Nullable<Nullable<Fixed.From>[]>>(() => {
+  const [prices, setPrices] = useState<Nullable<Nullable<Fixed.From>[]>>(() => {
     if (tokenData.pairs == null)
       return
     return new Array(tokenData.pairs.length)
   })
 
-  const onTokenPrice = useCallback(([index, data]: [number, Nullable<Fixed.From>]) => {
-    setTokenPrices(prices => {
+  const onPrice = useCallback(([index, data]: [number, Nullable<Fixed.From>]) => {
+    setPrices(prices => {
       if (prices == null)
         return
       prices[index] = data
@@ -69,15 +69,15 @@ export function WalletSendScreenContractValue(props: {}) {
     })
   }, [])
 
-  const maybeTokenPrice = useMemo(() => {
-    return tokenPrices?.reduce((a: Nullable<Fixed>, b: Nullable<Fixed.From>) => {
+  const maybePrice = useMemo(() => {
+    return prices?.reduce((a: Fixed, b: Nullable<Fixed.From>) => {
       if (b == null)
-        return undefined
-      if (a == null)
-        return Fixed.from(b)
+        return a
       return a.mul(Fixed.from(b))
-    }, undefined)
-  }, [tokenPrices])
+    }, Fixed.unit(tokenData.decimals))
+  }, [prices, tokenData])
+
+  console.log({ tokenData })
 
   const [rawValuedInput = "", setRawValuedInput] = useState<Optional<string>>(maybeValue)
   const [rawPricedInput = "", setRawPricedInput] = useState<Optional<string>>()
@@ -91,12 +91,12 @@ export function WalletSendScreenContractValue(props: {}) {
         return
       }
 
-      if (maybeTokenPrice == null) {
+      if (maybePrice == null) {
         setRawPricedInput(undefined)
         return
       }
 
-      const priced = Fixed.fromString(input, tokenData.decimals).mul(maybeTokenPrice)
+      const priced = Fixed.fromString(input, tokenData.decimals).mul(maybePrice)
 
       if (priced.value === 0n) {
         setRawPricedInput(undefined)
@@ -108,7 +108,7 @@ export function WalletSendScreenContractValue(props: {}) {
       setRawPricedInput(undefined)
       return
     }
-  }, [maybeTokenPrice, tokenData])
+  }, [maybePrice, tokenData])
 
   const onPricedChange = useCallback((input: string) => {
     try {
@@ -117,12 +117,12 @@ export function WalletSendScreenContractValue(props: {}) {
         return
       }
 
-      if (maybeTokenPrice == null) {
+      if (maybePrice == null) {
         setRawValuedInput(undefined)
         return
       }
 
-      const valued = Fixed.fromString(input, tokenData.decimals).div(maybeTokenPrice)
+      const valued = Fixed.fromString(input, tokenData.decimals).div(maybePrice)
 
       if (valued.value === 0n) {
         setRawValuedInput(undefined)
@@ -134,7 +134,7 @@ export function WalletSendScreenContractValue(props: {}) {
       setRawValuedInput(undefined)
       return
     }
-  }, [maybeTokenPrice, tokenData])
+  }, [maybePrice, tokenData])
 
   const setRawValued = useCallback((input: string) => {
     setRawValuedInput(input)
@@ -155,11 +155,11 @@ export function WalletSendScreenContractValue(props: {}) {
   }, [setRawPriced])
 
   useEffect(() => {
-    if (maybeTokenPrice == null)
+    if (maybePrice == null)
       return
     onValuedChange(valuedInput)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [maybeTokenPrice])
+  }, [maybePrice])
 
   useEffect(() => {
     setValue(valuedInput)
@@ -168,7 +168,7 @@ export function WalletSendScreenContractValue(props: {}) {
 
   const [mode, setMode] = useState<"valued" | "priced">("valued")
 
-  const valuedBalanceQuery = useNativeBalance(wallet.address, "pending", context, tokenPrices)
+  const valuedBalanceQuery = useNativeBalance(wallet.address, "pending", context, prices)
   const pricedBalanceQuery = useNativePricedBalance(wallet.address, "usd", context)
 
   const valuedBalanceData = valuedBalanceQuery.current?.ok().get()
@@ -262,14 +262,14 @@ export function WalletSendScreenContractValue(props: {}) {
   }, [maybeFinalTarget, maybeFinalValue])
 
   const onSendTransactionClick = useCallback(() => {
-    subpath.go(qurl("/eth_sendTransaction", { trial: trialUuid, step: "value", chain: chainData.chainId, target: tokenData.address, data: maybeTriedMaybeFinalData?.ok().get(), disableTarget: true, disableValue: true, disableData: true }))
-  }, [subpath, trialUuid, chainData, tokenData, maybeTriedMaybeFinalData])
+    subpath.go(qurl("/eth_sendTransaction", { trial: trial0Uuid, step: "value", chain: chainData.chainId, target: tokenData.address, data: maybeTriedMaybeFinalData?.ok().get(), disableTarget: true, disableValue: true, disableData: true }))
+  }, [subpath, trial0Uuid, chainData, tokenData, maybeTriedMaybeFinalData])
 
   const onClose = useCallback(() => {
     subpath.go(`/`)
   }, [subpath])
 
-  const trialQuery = useTransactionTrial(trialUuid)
+  const trialQuery = useTransactionTrial(trial0Uuid)
   const maybeTrialData = trialQuery.current?.ok().get()
 
   const transactionQuery = useTransaction(maybeTrialData?.transactions[0].uuid)
@@ -286,7 +286,7 @@ export function WalletSendScreenContractValue(props: {}) {
       <PriceResolver key={i}
         index={i}
         address={address}
-        ok={onTokenPrice} />)}
+        ok={onPrice} />)}
     <Dialog.Title close={close}>
       Send {tokenData.symbol} on {chainData.name}
     </Dialog.Title>
