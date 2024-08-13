@@ -1,8 +1,9 @@
+import { browser, BrowserError } from "@/libs/browser/browser";
 import { useBackgroundContext } from "@/mods/foreground/background/context";
 import { NavBar } from "@/mods/foreground/overlay/navbar";
-import { Overlay } from "@/mods/foreground/overlay/overlay";
-import { Router } from "@/mods/foreground/router/router";
-import { useCallback, useEffect } from "react";
+import { Nullable } from "@hazae41/option";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { isEmptyHash } from "./popup";
 
 export default function Action() {
   const background = useBackgroundContext().unwrap()
@@ -25,21 +26,67 @@ export default function Action() {
     }).then(r => r.unwrap())
   }, [background])
 
-  useEffect(() => {
-    getHashOrThrow().then(r => location.hash = r).catch(console.error)
-  }, [getHashOrThrow])
+  const [hash, setHash] = useState<string>()
 
   useEffect(() => {
-    const onHashChange = () => setHashOrThrow(location.hash).catch(console.error)
+    const onHashChange = () => setHash(location.hash)
 
     addEventListener("hashchange", onHashChange, { passive: true })
     return () => removeEventListener("hashchange", onHashChange)
-  }, [ setHashOrThrow])
+  }, [])
+
+  const initHashOrThrow = useCallback(async () => {
+    if (!isEmptyHash(location.hash)) {
+      setHash(location.hash)
+      return
+    }
+
+    const hash = await getHashOrThrow()
+
+    location.hash = hash
+    setHash(location.hash)
+  }, [getHashOrThrow])
+
+  useEffect(() => {
+    initHashOrThrow().catch(console.error)
+  }, [])
+
+  useEffect(() => {
+    if (hash == null)
+      return
+    setHashOrThrow(hash).catch(console.error)
+  }, [hash])
+
+  const url = useMemo(() => {
+    if (hash == null)
+      return
+    const url = new URL(BrowserError.runOrThrowSync(() => browser.runtime.getURL("/index.html")))
+    url.hash = hash
+    return url
+  }, [hash])
+
+  const [iframe, setIframe] = useState<Nullable<HTMLIFrameElement>>()
+
+  useEffect(() => {
+    if (iframe == null)
+      return
+    if (iframe.contentWindow == null)
+      return
+    const subwindow = iframe.contentWindow
+
+    const onSubwindowHashChange = () => location.hash = subwindow.location.hash
+
+    subwindow.addEventListener("hashchange", onSubwindowHashChange, { passive: true })
+    return () => subwindow.removeEventListener("hashchange", onSubwindowHashChange)
+  }, [iframe])
+
+  if (url == null)
+    return null
 
   return <main id="main" className="p-safe h-full w-full flex flex-col overflow-hidden">
     <NavBar />
-    <Overlay>
-      <Router />
-    </Overlay>
+    <iframe className="grow w-full"
+      ref={setIframe}
+      src={url.href} />
   </main >
 }
